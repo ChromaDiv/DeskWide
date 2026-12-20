@@ -30,11 +30,12 @@ function scales(boxW, boxH, vidW, vidH, targetW, targetH, how) {
 
 function apply(fast) {
   const v = mainVideo()
-  for (const t of [...touched]) if (t !== v || !t.isConnected || mode === 'off') clear(t)
-  if (!v || mode === 'off' || !v.videoWidth) return
+  const on = mode !== 'off' || extra !== 1   // scroll zoom works even with no mode chosen
+  for (const t of [...touched]) if (t !== v || !t.isConnected || !on) clear(t)
+  if (!v || !on || !v.videoWidth) return
   const w = v.offsetWidth, h = v.offsetHeight   // layout size: unlike getBoundingClientRect it ignores our own transform
   const fs = document.fullscreenElement || document.webkitFullscreenElement
-  const [sx, sy] = scales(w, h, v.videoWidth, v.videoHeight, fs ? innerWidth : w, fs ? innerHeight : h, mode)
+  const [sx, sy] = mode === 'off' ? [1, 1] : scales(w, h, v.videoWidth, v.videoHeight, fs ? innerWidth : w, fs ? innerHeight : h, mode)
   v.style.setProperty('transition', fast ? 'transform .08s linear' : 'transform .35s cubic-bezier(.32,.72,0,1)', 'important')
   v.style.setProperty('transform', `scale(${(sx * extra).toFixed(4)},${(sy * extra).toFixed(4)})`, 'important')
   touched.add(v)
@@ -61,9 +62,9 @@ addEventListener('keydown', e => {
   })
 }, true)
 
-// ⇧ or ⌥ + scroll over the video fine-tunes the zoom while a mode is on, in proportion to the scroll.
+// ⌘, ⇧ or ⌥ + scroll over the video zooms it in or out, in proportion to the scroll.
 addEventListener('wheel', e => {
-  if (!(e.altKey || e.shiftKey) || e.metaKey || e.ctrlKey || mode === 'off') return
+  if (!(e.altKey || e.shiftKey || e.metaKey) || e.ctrlKey) return
   const v = mainVideo(); if (!v) return
   const r = v.getBoundingClientRect()
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return
@@ -75,6 +76,6 @@ addEventListener('wheel', e => {
 
 for (const ev of ['resize', 'fullscreenchange', 'webkitfullscreenchange']) addEventListener(ev, apply)
 addEventListener('loadedmetadata', apply, true)
-setInterval(() => { if (mode !== 'off') apply() }, 1000) // catches players that swap their <video> element
+setInterval(() => { if (mode !== 'off' || extra !== 1) apply() }, 1000) // catches players that swap their <video> element
 
 if (typeof module !== 'undefined') module.exports = { scales }

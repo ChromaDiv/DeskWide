@@ -4,7 +4,7 @@ A Safari extension from MyMacLab that makes videos fill your screen: no black ba
 
 - **Zoom** (⌥⇧Z): enlarges the picture evenly until it fills the player, trimming the edges.
 - **Stretch** (⌥⇧X): fills the player exactly, keeping the whole picture (and subtitles).
-- **Fine zoom**: hold ⇧ or ⌥ and scroll over the video.
+- **Fine zoom**: hold ⌘, ⇧ or ⌥ and scroll over the video.
 - The toolbar button switches between Off, Zoom and Stretch. The choice is remembered.
 
 Works in normal, theatre and full-screen views, on any site that plays an HTML `<video>`. It collects no data.
