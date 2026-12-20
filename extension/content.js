@@ -1,0 +1,76 @@
+// DeskWide: scales the main video so it fills its player (Zoom keeps shape and crops, Stretch fills exactly).
+const api = globalThis.browser || globalThis.chrome
+let mode = 'off'   // 'off' | 'zoom' | 'stretch'
+let extra = 1      // manual zoom from ⌥ + scroll
+const touched = new Set()
+
+function mainVideo() {
+  let best = null, area = 0
+  for (const v of document.querySelectorAll('video')) {
+    const a = v.offsetWidth * v.offsetHeight
+    if (v.readyState > 0 && a > area) { best = v; area = a }
+  }
+  return best
+}
+
+function clear(v) {
+  v.style.removeProperty('transform')
+  touched.delete(v)
+}
+
+// Pure maths, kept separate so it can be checked: element box, video size, target box -> scale x/y.
+function scales(boxW, boxH, vidW, vidH, targetW, targetH, how) {
+  const a = vidW / vidH
+  let cw = boxW, ch = boxW / a                       // picture as the browser draws it (object-fit: contain)
+  if (ch > boxH) { ch = boxH; cw = boxH * a }
+  let sx = targetW / cw, sy = targetH / ch
+  if (how === 'zoom') sx = sy = Math.max(sx, sy)
+  return [sx, sy]
+}
+
+function apply() {
+  const v = mainVideo()
+  for (const t of [...touched]) if (t !== v || !t.isConnected || mode === 'off') clear(t)
+  if (!v || mode === 'off' || !v.videoWidth) return
+  const w = v.offsetWidth, h = v.offsetHeight   // layout size: unlike getBoundingClientRect it ignores our own transform
+  const fs = document.fullscreenElement || document.webkitFullscreenElement
+  const [sx, sy] = scales(w, h, v.videoWidth, v.videoHeight, fs ? innerWidth : w, fs ? innerHeight : h, mode)
+  v.style.setProperty('transition', 'transform .35s cubic-bezier(.32,.72,0,1)', 'important')
+  v.style.setProperty('transform', `scale(${(sx * extra).toFixed(4)},${(sy * extra).toFixed(4)})`, 'important')
+  touched.add(v)
+}
+
+function setMode(m) {
+  mode = m
+  if (m === 'off') extra = 1
+  apply()
+}
+
+api.storage.local.get({ mode: 'off' }).then(s => setMode(s.mode))
+api.storage.onChanged.addListener(c => { if (c.mode) setMode(c.mode.newValue) })
+
+// ⌥⇧Z toggles Zoom, ⌥⇧X toggles Stretch (only from the top frame, which owns the setting).
+if (window === window.top) addEventListener('keydown', e => {
+  if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return
+  const want = e.code === 'KeyZ' ? 'zoom' : e.code === 'KeyX' ? 'stretch' : null
+  if (!want) return
+  e.preventDefault()
+  api.storage.local.set({ mode: mode === want ? 'off' : want })
+}, true)
+
+// ⌥ + scroll over the video fine-tunes the zoom while a mode is on.
+addEventListener('wheel', e => {
+  if (!e.altKey || mode === 'off') return
+  const v = mainVideo(); if (!v) return
+  const r = v.getBoundingClientRect()
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return
+  e.preventDefault()
+  extra = Math.min(3, Math.max(0.5, extra * (e.deltaY < 0 ? 1.03 : 1 / 1.03)))
+  apply()
+}, { capture: true, passive: false })
+
+for (const ev of ['resize', 'fullscreenchange', 'webkitfullscreenchange']) addEventListener(ev, apply)
+document.addEventListener('loadedmetadata', apply, true)
+setInterval(() => { if (mode !== 'off') apply() }, 1000) // catches players that swap their <video> element
+
+if (typeof module !== 'undefined') module.exports = { scales }

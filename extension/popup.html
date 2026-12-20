@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
+<style>
+  :root { --accent: #FF5C7A; --bg: #fff; --fg: #1d1d1f; --muted: #6e6e73; --seg: #f0f0f2; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #232325; --fg: #f5f5f7; --muted: #98989d; --seg: #333336; } }
+  body { margin: 0; width: 264px; font: 13px -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  main { padding: 14px; }
+  h1 { font-size: 15px; margin: 0 0 2px; font-weight: 650; }
+  p { margin: 0 0 12px; color: var(--muted); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 9px; background: var(--seg); }
+  button { font: inherit; font-weight: 550; border: 0; border-radius: 7px; padding: 7px 0; background: transparent; color: var(--fg); cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; margin: 14px 0 0; color: var(--muted); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--fg); }
+</style></head>
+<body><main>
+  <h1>DeskWide</h1>
+  <p id="hint">Fill the screen with the video playing on this page.</p>
+  <div class="seg" role="group" aria-label="Mode">
+    <button data-mode="off">Off</button>
+    <button data-mode="zoom">Zoom</button>
+    <button data-mode="stretch">Stretch</button>
+  </div>
+  <dl>
+    <dt>Zoom</dt><dd>⌥⇧Z</dd>
+    <dt>Stretch</dt><dd>⌥⇧X</dd>
+    <dt>Fine zoom</dt><dd>⌥ + scroll</dd>
+  </dl>
+</main><script src="popup.js"></script></body></html>
