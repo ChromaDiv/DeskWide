@@ -55,7 +55,10 @@ addEventListener('keydown', e => {
   const want = e.code === 'KeyZ' ? 'zoom' : e.code === 'KeyX' ? 'stretch' : null
   if (!want) return
   e.preventDefault(); e.stopImmediatePropagation()
-  api.storage.local.set({ mode: mode === want ? 'off' : want })
+  if (e.repeat) return
+  api.storage.local.get({ at: 0 }).then(s => {   // skip if Safari's shortcut (background.js) already toggled for this press
+    if (Date.now() - s.at >= 300) api.storage.local.set({ mode: mode === want ? 'off' : want, at: Date.now() })
+  })
 }, true)
 
 // ⇧ or ⌥ + scroll over the video fine-tunes the zoom while a mode is on, in proportion to the scroll.
