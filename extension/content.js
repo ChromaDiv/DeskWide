@@ -49,12 +49,12 @@ function setMode(m) {
 api.storage.local.get({ mode: 'off' }).then(s => setMode(s.mode))
 api.storage.onChanged.addListener(c => { if (c.mode) setMode(c.mode.newValue) })
 
-// ⌥⇧Z toggles Zoom, ⌥⇧X toggles Stretch (only from the top frame, which owns the setting).
-if (window === window.top) addEventListener('keydown', e => {
+// ⌥⇧Z toggles Zoom, ⌥⇧X toggles Stretch. Registered at document_start on window/capture so it runs before the site's own key handlers.
+addEventListener('keydown', e => {
   if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return
   const want = e.code === 'KeyZ' ? 'zoom' : e.code === 'KeyX' ? 'stretch' : null
   if (!want) return
-  e.preventDefault()
+  e.preventDefault(); e.stopImmediatePropagation()
   api.storage.local.set({ mode: mode === want ? 'off' : want })
 }, true)
 
@@ -70,7 +70,7 @@ addEventListener('wheel', e => {
 }, { capture: true, passive: false })
 
 for (const ev of ['resize', 'fullscreenchange', 'webkitfullscreenchange']) addEventListener(ev, apply)
-document.addEventListener('loadedmetadata', apply, true)
+addEventListener('loadedmetadata', apply, true)
 setInterval(() => { if (mode !== 'off') apply() }, 1000) // catches players that swap their <video> element
 
 if (typeof module !== 'undefined') module.exports = { scales }
