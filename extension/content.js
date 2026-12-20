@@ -3,6 +3,7 @@ const api = globalThis.browser || globalThis.chrome
 let mode = 'off'   // 'off' | 'zoom' | 'stretch'
 let extra = 1      // manual zoom from ⌥ + scroll
 const touched = new Set()
+const shift = new WeakMap()   // video -> [dx, dy] we applied
 
 function mainVideo() {
   let best = null, area = 0
@@ -14,7 +15,8 @@ function mainVideo() {
 }
 
 function clear(v) {
-  for (const p of ['scale', 'transition', 'backface-visibility', '-webkit-backface-visibility']) v.style.removeProperty(p)
+  shift.delete(v)
+  for (const p of ['scale', 'translate', 'transition', 'backface-visibility', '-webkit-backface-visibility']) v.style.removeProperty(p)
   touched.delete(v)
 }
 
@@ -31,15 +33,18 @@ function scales(boxW, boxH, vidW, vidH, targetW, targetH, how) {
 // The box the picture should fill: the viewport in full screen, otherwise the nearest clipping ancestor
 // that is larger than the video (Netflix and YouTube size the <video> to the picture inside a bigger player).
 function targetBox(v, w, h) {
-  if (document.fullscreenElement || document.webkitFullscreenElement) return [innerWidth, innerHeight]
+  if (document.fullscreenElement || document.webkitFullscreenElement) return { left: 0, top: 0, width: innerWidth, height: innerHeight }
   let el = v.parentElement
   for (let i = 0; el && i < 8; i++, el = el.parentElement) {
     const aw = el.clientWidth, ah = el.clientHeight
     if (aw * ah > innerWidth * innerHeight * 1.05) break        // walked past the player
     const o = getComputedStyle(el)
-    if ((aw > w + 1 || ah > h + 1) && /hidden|clip/.test(o.overflow + o.overflowX + o.overflowY)) return [aw, ah]
+    if ((aw > w + 1 || ah > h + 1) && /hidden|clip/.test(o.overflow + o.overflowX + o.overflowY)) {
+      const r = el.getBoundingClientRect()
+      return { left: r.left + el.clientLeft, top: r.top + el.clientTop, width: aw, height: ah }
+    }
   }
-  return [w, h]
+  return null
 }
 
 function apply(fast) {
@@ -48,10 +53,17 @@ function apply(fast) {
   for (const t of [...touched]) if (t !== v || !t.isConnected || !on) clear(t)
   if (!v || !on || !v.videoWidth) return
   const w = v.offsetWidth, h = v.offsetHeight   // layout size: unlike getBoundingClientRect it ignores our own transform
-  const [tw, th] = targetBox(v, w, h)
-  const [sx, sy] = mode === 'off' ? [1, 1] : scales(w, h, v.videoWidth, v.videoHeight, tw, th, mode)
+  // Where the video's centre is without our shift (scaling about the centre doesn't move it; our translate does).
+  const r = v.getBoundingClientRect(), [px, py] = shift.get(v) || [0, 0]
+  const cx = r.left + r.width / 2 - px, cy = r.top + r.height / 2 - py
+  const t = targetBox(v, w, h) || { left: cx - w / 2, top: cy - h / 2, width: w, height: h }
+  const [sx, sy] = mode === 'off' ? [1, 1] : scales(w, h, v.videoWidth, v.videoHeight, t.width, t.height, mode)
+  // Centre the picture on the player: Netflix doesn't centre its <video>, so zooming alone drifted to one side.
+  const dx = mode === 'off' ? 0 : Math.round(t.left + t.width / 2 - cx), dy = mode === 'off' ? 0 : Math.round(t.top + t.height / 2 - cy)
+  shift.set(v, [dx, dy])
+  v.style.setProperty('translate', `${dx}px ${dy}px`, 'important')
   // The `scale` property stacks on the site's own transform (Netflix positions its video with one; overriding it blacked the picture).
-  v.style.setProperty('transition', fast ? 'scale .08s linear' : 'scale .35s cubic-bezier(.32,.72,0,1)', 'important')
+  v.style.setProperty('transition', fast ? 'scale .08s linear, translate .08s linear' : 'scale .35s cubic-bezier(.32,.72,0,1), translate .35s cubic-bezier(.32,.72,0,1)', 'important')
   v.style.setProperty('scale', `${(sx * extra).toFixed(4)} ${(sy * extra).toFixed(4)}`, 'important')
   v.style.setProperty('-webkit-backface-visibility', 'hidden', 'important')  // own layer, kinder to protected video
   v.style.setProperty('backface-visibility', 'hidden', 'important')
