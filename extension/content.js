@@ -28,14 +28,28 @@ function scales(boxW, boxH, vidW, vidH, targetW, targetH, how) {
   return [sx, sy]
 }
 
+// The box the picture should fill: the viewport in full screen, otherwise the nearest clipping ancestor
+// that is larger than the video (Netflix and YouTube size the <video> to the picture inside a bigger player).
+function targetBox(v, w, h) {
+  if (document.fullscreenElement || document.webkitFullscreenElement) return [innerWidth, innerHeight]
+  let el = v.parentElement
+  for (let i = 0; el && i < 8; i++, el = el.parentElement) {
+    const aw = el.clientWidth, ah = el.clientHeight
+    if (aw * ah > innerWidth * innerHeight * 1.05) break        // walked past the player
+    const o = getComputedStyle(el)
+    if ((aw > w + 1 || ah > h + 1) && /hidden|clip/.test(o.overflow + o.overflowX + o.overflowY)) return [aw, ah]
+  }
+  return [w, h]
+}
+
 function apply(fast) {
   const v = mainVideo()
   const on = mode !== 'off' || extra !== 1   // scroll zoom works even with no mode chosen
   for (const t of [...touched]) if (t !== v || !t.isConnected || !on) clear(t)
   if (!v || !on || !v.videoWidth) return
   const w = v.offsetWidth, h = v.offsetHeight   // layout size: unlike getBoundingClientRect it ignores our own transform
-  const fs = document.fullscreenElement || document.webkitFullscreenElement
-  const [sx, sy] = mode === 'off' ? [1, 1] : scales(w, h, v.videoWidth, v.videoHeight, fs ? innerWidth : w, fs ? innerHeight : h, mode)
+  const [tw, th] = targetBox(v, w, h)
+  const [sx, sy] = mode === 'off' ? [1, 1] : scales(w, h, v.videoWidth, v.videoHeight, tw, th, mode)
   // The `scale` property stacks on the site's own transform (Netflix positions its video with one; overriding it blacked the picture).
   v.style.setProperty('transition', fast ? 'scale .08s linear' : 'scale .35s cubic-bezier(.32,.72,0,1)', 'important')
   v.style.setProperty('scale', `${(sx * extra).toFixed(4)} ${(sy * extra).toFixed(4)}`, 'important')
