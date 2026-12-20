@@ -28,14 +28,14 @@ function scales(boxW, boxH, vidW, vidH, targetW, targetH, how) {
   return [sx, sy]
 }
 
-function apply() {
+function apply(fast) {
   const v = mainVideo()
   for (const t of [...touched]) if (t !== v || !t.isConnected || mode === 'off') clear(t)
   if (!v || mode === 'off' || !v.videoWidth) return
   const w = v.offsetWidth, h = v.offsetHeight   // layout size: unlike getBoundingClientRect it ignores our own transform
   const fs = document.fullscreenElement || document.webkitFullscreenElement
   const [sx, sy] = scales(w, h, v.videoWidth, v.videoHeight, fs ? innerWidth : w, fs ? innerHeight : h, mode)
-  v.style.setProperty('transition', 'transform .35s cubic-bezier(.32,.72,0,1)', 'important')
+  v.style.setProperty('transition', fast ? 'transform .08s linear' : 'transform .35s cubic-bezier(.32,.72,0,1)', 'important')
   v.style.setProperty('transform', `scale(${(sx * extra).toFixed(4)},${(sy * extra).toFixed(4)})`, 'important')
   touched.add(v)
 }
@@ -58,15 +58,16 @@ addEventListener('keydown', e => {
   api.storage.local.set({ mode: mode === want ? 'off' : want })
 }, true)
 
-// ⌥ + scroll over the video fine-tunes the zoom while a mode is on.
+// ⇧ or ⌥ + scroll over the video fine-tunes the zoom while a mode is on, in proportion to the scroll.
 addEventListener('wheel', e => {
-  if (!e.altKey || mode === 'off') return
+  if (!(e.altKey || e.shiftKey) || e.metaKey || e.ctrlKey || mode === 'off') return
   const v = mainVideo(); if (!v) return
   const r = v.getBoundingClientRect()
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return
   e.preventDefault()
-  extra = Math.min(3, Math.max(0.5, extra * (e.deltaY < 0 ? 1.03 : 1 / 1.03)))
-  apply()
+  const d = (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode === 1 ? 16 : 1) // ⇧ turns scrolling sideways
+  extra = Math.min(3, Math.max(0.5, extra * Math.exp(-Math.max(-60, Math.min(60, d)) * 0.002)))
+  apply(true)
 }, { capture: true, passive: false })
 
 for (const ev of ['resize', 'fullscreenchange', 'webkitfullscreenchange']) addEventListener(ev, apply)

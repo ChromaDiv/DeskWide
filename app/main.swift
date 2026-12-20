@@ -16,7 +16,7 @@ struct SetupView: View {
         VStack(spacing: 14) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
             Text("DeskWide").font(.title.weight(.semibold))
-            Text("Turn on DeskWide in Safari’s Extensions settings, then allow it on the sites you watch.\nPress ⌥⇧Z to zoom a video to fill the screen, ⌥⇧X to stretch it, and hold ⌥ while scrolling to fine‑tune.")
+            Text("Turn on DeskWide in Safari’s Extensions settings, then allow it on the sites you watch.\nPress ⌥⇧Z to zoom a video to fill the screen, ⌥⇧X to stretch it, and hold ⇧ or ⌥ while scrolling to fine‑tune.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button("Open Safari Extensions Settings") {
                 SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionID) { _ in
