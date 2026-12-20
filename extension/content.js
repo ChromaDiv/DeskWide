@@ -14,7 +14,7 @@ function mainVideo() {
 }
 
 function clear(v) {
-  v.style.removeProperty('transform')
+  for (const p of ['scale', 'transition', 'backface-visibility', '-webkit-backface-visibility']) v.style.removeProperty(p)
   touched.delete(v)
 }
 
@@ -36,8 +36,11 @@ function apply(fast) {
   const w = v.offsetWidth, h = v.offsetHeight   // layout size: unlike getBoundingClientRect it ignores our own transform
   const fs = document.fullscreenElement || document.webkitFullscreenElement
   const [sx, sy] = mode === 'off' ? [1, 1] : scales(w, h, v.videoWidth, v.videoHeight, fs ? innerWidth : w, fs ? innerHeight : h, mode)
-  v.style.setProperty('transition', fast ? 'transform .08s linear' : 'transform .35s cubic-bezier(.32,.72,0,1)', 'important')
-  v.style.setProperty('transform', `scale(${(sx * extra).toFixed(4)},${(sy * extra).toFixed(4)})`, 'important')
+  // The `scale` property stacks on the site's own transform (Netflix positions its video with one; overriding it blacked the picture).
+  v.style.setProperty('transition', fast ? 'scale .08s linear' : 'scale .35s cubic-bezier(.32,.72,0,1)', 'important')
+  v.style.setProperty('scale', `${(sx * extra).toFixed(4)} ${(sy * extra).toFixed(4)}`, 'important')
+  v.style.setProperty('-webkit-backface-visibility', 'hidden', 'important')  // own layer, kinder to protected video
+  v.style.setProperty('backface-visibility', 'hidden', 'important')
   touched.add(v)
 }
 
